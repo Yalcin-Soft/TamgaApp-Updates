@@ -53,6 +53,10 @@ namespace TamgaApp
         /// <summary>Güncelleme denetimi başlatır. sessiz=false ise "güncelsiniz"/hata bildirimleri de gösterilir.</summary>
         public static void Denetle(bool sessizDenetim)
         {
+#if DEBUG
+            // Visual Studio'dan (Debug) çalışırken otomatik denetim yapılmaz; elle denetim (Ctrl+U) çalışır.
+            if (sessizDenetim) return;
+#endif
             Hazirla();
             if (Denetleniyor) return;
             Denetleniyor = true;

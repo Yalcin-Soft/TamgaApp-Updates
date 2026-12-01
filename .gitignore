@@ -22,3 +22,12 @@ packages/
 *.msi
 TamgaApp_Setup/**/setup.exe
 TamgaApp_Guncelleme_*.zip
+
+# Tarayıcı (WebView2) profilleri: çerez ve kayıtlı oturum içerir, ASLA depoya girmemeli
+*.WebView2/
+EBWebView/
+Profil_*/
+
+# Yerel veritabanı kopyaları
+*.db
+*.db-journal

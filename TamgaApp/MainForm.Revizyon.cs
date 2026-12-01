@@ -48,38 +48,15 @@ namespace TamgaApp
             return yeni;
         }
 
-        /// <summary>
-        /// Otomatik yedekler 4 saatte bir alınır ve eskiden hiç silinmiyordu (masaüstü/OneDrive dolabiliyordu).
-        /// En yeni <paramref name="saklanacak"/> tamamlanmış yedek tutulur, gerisi silinir.
-        /// </summary>
+        /// <summary>Saklama politikası artık MainForm.Yedekleme.cs içinde (en yeni N + günlük + aylık).</summary>
         private void EskiYedekleriTemizle(int saklanacak)
         {
-            try
-            {
-                if (!Directory.Exists(yedeklerKlasoru)) return;
-                var yedekler = new DirectoryInfo(yedeklerKlasoru).GetDirectories("Yedek_*")
-                    .Where(d => !d.Name.EndsWith(".incomplete", StringComparison.OrdinalIgnoreCase))
-                    .OrderByDescending(d => d.Name, StringComparer.Ordinal)
-                    .ToList();
-                foreach (var eski in yedekler.Skip(saklanacak))
-                {
-                    try { eski.Delete(true); } catch { }
-                }
-            }
-            catch { }
+            System.Threading.Tasks.Task.Run(() => SaklamaPolitikasiniUygula(yedekAyar.AnaKlasor));
         }
 
         private void SonYedekZamaniniBul()
         {
-            try
-            {
-                if (!Directory.Exists(yedeklerKlasoru)) return;
-                var son = new DirectoryInfo(yedeklerKlasoru).GetDirectories("Yedek_*")
-                    .Where(d => !d.Name.EndsWith(".incomplete", StringComparison.OrdinalIgnoreCase))
-                    .OrderByDescending(d => d.CreationTime).FirstOrDefault();
-                if (son != null) sonYedekZamani = son.CreationTime;
-            }
-            catch { }
+            sonYedekZamani = SonBasariliYedekZamani();
         }
 
         private static string GoreceZaman(DateTime? t)
@@ -155,6 +132,7 @@ namespace TamgaApp
                     Bildirim.Goster("Hoş geldiniz, " + AktifKullaniciAdi, "Komut paleti için Ctrl+K, sayfalar arası geçiş için Ctrl+1…9.", BildirimTuru.Bilgi, 6000);
                 if (!Guncelleme.SonDenetim.HasValue && !Guncelleme.Denetleniyor) Guncelleme.Denetle(true);
             };
+            OtomatikKurtarmayiKur();
         }
 
         #endregion

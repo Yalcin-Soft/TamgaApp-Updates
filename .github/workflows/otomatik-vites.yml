@@ -2,9 +2,9 @@ name: Otomatik Vites (Derleme, Imzalama Ozeti ve Yayinlama)
 
 # Tek tıkla yeni sürüm: Actions > "Otomatik Vites" > Run workflow
 #  1) AssemblyInfo sürümünü girilen numaraya ayarlar (uygulamanın kendini tanıdığı sürüm)
-#  2) Release/x64 derler ve ZIP paketler
-#  3) Paketin SHA-256 özetini hesaplar
-#  4) update.xml'i (sürüm, indirme adresi, özet, zorunluluk) otomatik yazar
+#  2) bin/obj klasörlerini temizleyip Release/x64 derler
+#  3) Paketi ZIP'ler; tarayıcı profili / veritabanı gibi kişisel dosya varsa YAYINI DURDURUR
+#  4) Paketin SHA-256 özetini hesaplar, update.xml'i yazar
 #  5) GitHub Release oluşturur ve update.xml + AssemblyInfo değişikliğini main'e geri işler
 # Uygulama update.xml'deki özetle indirdiği paketi doğrular; bozuk/değiştirilmiş paket kurulmaz.
 
@@ -12,9 +12,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Yeni sürüm numarası (ör. 2.1.0.0)'
+        description: 'Yeni sürüm numarası (ör. 2.0.4.0)'
         required: true
-        default: '2.1.0.0'
+        default: '2.0.4.0'
       notlar:
         description: 'Sürüm notları (bu sürümde neler var?)'
         required: false
@@ -28,6 +28,11 @@ on:
 permissions:
   contents: write
 
+env:
+  # Girdiler betiğe metin olarak gömülmez, ortam değişkeniyle verilir (komut enjeksiyonu koruması)
+  SURUM: ${{ github.event.inputs.version }}
+  ZORUNLU: ${{ github.event.inputs.zorunlu }}
+
 jobs:
   build-and-release:
     runs-on: windows-latest
@@ -39,17 +44,25 @@ jobs:
     - name: 🔢 Sürüm Numarasını Doğrula
       shell: pwsh
       run: |
-        if ('${{ github.event.inputs.version }}' -notmatch '^\d+\.\d+\.\d+\.\d+$') { throw "Sürüm biçimi 1.2.3.4 olmalı" }
+        if ($env:SURUM -notmatch '^\d+\.\d+\.\d+\.\d+$') { throw "Sürüm biçimi 1.2.3.4 olmalı" }
+        git fetch --tags --quiet
+        if (git tag --list "v$env:SURUM") { throw "v$env:SURUM zaten yayınlanmış. Daha büyük bir sürüm numarası girin." }
 
     - name: 🏷️ AssemblyInfo Sürümünü Ayarla
       shell: pwsh
       run: |
-        $v = '${{ github.event.inputs.version }}'
+        $v = $env:SURUM
         $f = 'TamgaApp/Properties/AssemblyInfo.cs'
         $t = Get-Content $f -Raw
         $t = $t -replace 'AssemblyVersion\("[^"]+"\)', "AssemblyVersion(`"$v`")"
         $t = $t -replace 'AssemblyFileVersion\("[^"]+"\)', "AssemblyFileVersion(`"$v`")"
         Set-Content $f $t -Encoding utf8
+
+    - name: 🧹 Eski Derleme Çıktılarını Temizle
+      shell: pwsh
+      run: |
+        # Depoda yanlışlıkla kalmış bin/obj dosyaları pakete karışmasın
+        Remove-Item -Recurse -Force TamgaApp\bin, TamgaApp\obj -ErrorAction SilentlyContinue
 
     - name: 🛠️ MSBuild Motorunu Kur
       uses: microsoft/setup-msbuild@v2
@@ -63,13 +76,24 @@ jobs:
     - name: 🚀 Projeyi Derle (Release / x64)
       run: msbuild TamgaApp\TamgaApp.csproj /p:Configuration=Release /p:Platform=x64 /v:minimal
 
-    - name: 🗜️ Paketle ve SHA-256 Özetini Hesapla
+    - name: 🗜️ Paketle, Denetle ve SHA-256 Özetini Hesapla
       id: paket
       shell: pwsh
       run: |
-        $v = '${{ github.event.inputs.version }}'
+        $v = $env:SURUM
+        $kaynak = 'TamgaApp\bin\x64\Release'
+
+        # Kişisel veri içerebilecek klasör/dosya varsa yayını durdur
+        $yasakli = Get-ChildItem $kaynak -Recurse -Force | Where-Object {
+          $_.Name -like '*.WebView2' -or $_.Name -eq 'EBWebView' -or $_.Name -like 'Profil_*' -or $_.Extension -eq '.db'
+        }
+        if ($yasakli) { $yasakli | ForEach-Object { Write-Host "YASAK: $($_.FullName)" }; throw "Paket kişisel veri içeriyor, yayın durduruldu." }
+
+        if (-not (Test-Path "$kaynak\TamgaApp.exe")) { throw "TamgaApp.exe derlenmemiş." }
+        if (-not (Test-Path "$kaynak\Resimler\isvea_logo.png")) { throw "Resimler\isvea_logo.png pakette yok." }
+
         $zip = "TamgaApp_Guncelleme_v$v.zip"
-        Compress-Archive -Path "TamgaApp\bin\x64\Release\*" -DestinationPath $zip -Force
+        Compress-Archive -Path "$kaynak\*" -DestinationPath $zip -Force
         $hash = (Get-FileHash $zip -Algorithm SHA256).Hash
         "zip=$zip" >> $env:GITHUB_OUTPUT
         "hash=$hash" >> $env:GITHUB_OUTPUT
@@ -78,9 +102,9 @@ jobs:
     - name: 📝 update.xml Dosyasını Yaz
       shell: pwsh
       run: |
-        $v = '${{ github.event.inputs.version }}'
+        $v = $env:SURUM
         $repo = '${{ github.repository }}'
-        $zorunlu = if ('${{ github.event.inputs.zorunlu }}' -eq 'true') { 'true' } else { 'false' }
+        $zorunlu = if ($env:ZORUNLU -eq 'true') { 'true' } else { 'false' }
         $satirlar = @(
           '<?xml version="1.0" encoding="UTF-8"?>',
           '<item>',
@@ -112,5 +136,6 @@ jobs:
         git config user.name "github-actions[bot]"
         git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
         git add TamgaApp/update.xml TamgaApp/Properties/AssemblyInfo.cs
-        git commit -m "Sürüm v${{ github.event.inputs.version }} yayınlandı"
+        git commit -m "Sürüm v$env:SURUM yayınlandı"
+        git pull --rebase --autostash
         git push

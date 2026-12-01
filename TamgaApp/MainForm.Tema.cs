@@ -279,6 +279,7 @@ namespace TamgaApp
         private void NormalZarfPaneliniDuzenle()
         {
             if (panel1 == null || pnlNormal == null) return;
+            AntetliZarfSecenegiEkle(); // ✉️ "İsvea antetli DL zarf" onay kutusu (dizilmeden önce eklenir)
             try
             {
                 panel1.Width = 236;
