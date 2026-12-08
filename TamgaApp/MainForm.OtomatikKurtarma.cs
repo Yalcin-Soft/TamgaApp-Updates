@@ -52,6 +52,7 @@ namespace TamgaApp
                 MusteriAdi = txtMusteriAdi.Text,
                 BelgeNo = string.Join(", ", clbBelgeNo.CheckedItems.Cast<string>()),
                 SevkMusteri = txtSevkMusteri.Text,
+                BolunmusSevkiyatId = aktifBolunmusSevkiyatId,
                 PaletSayisi = cmbSevkPaletSayisi.SelectedIndex != -1 ? Convert.ToInt32(cmbSevkPaletSayisi.SelectedItem) : 0
             };
 

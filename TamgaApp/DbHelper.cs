@@ -116,6 +116,47 @@ namespace TamgaApp
 
                     cmd.ExecuteNonQuery();
 
+                    #region 🚚 BÖLÜNMÜŞ SEVKİYAT TABLOLARI
+
+                    // Plan Durum: 'Aktif' / 'Arsiv'  —  Sevkiyat Durum: 'Bekliyor' / 'Gonderildi'
+                    cmd.CommandText = @"
+                        CREATE TABLE IF NOT EXISTS BolunmusPlanlar (
+                            Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            MusteriAdi TEXT,
+                            SevkMusteri TEXT,
+                            BelgeNolar TEXT,
+                            OlusturmaTarihi TEXT,
+                            Durum TEXT DEFAULT 'Aktif',
+                            Notlar TEXT
+                        );
+
+                        CREATE TABLE IF NOT EXISTS BolunmusSevkiyatlar (
+                            Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            PlanId INTEGER,
+                            SiraNo INTEGER,
+                            PlanTarihi TEXT,
+                            Notlar TEXT,
+                            Durum TEXT DEFAULT 'Bekliyor',
+                            GonderimTarihi TEXT
+                        );
+
+                        CREATE TABLE IF NOT EXISTS BolunmusKalemler (
+                            Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            SevkiyatId INTEGER,
+                            BelgeNo TEXT,
+                            MalzemeKodu TEXT,
+                            MalzemeAdi TEXT,
+                            Aciklama TEXT,
+                            PlanAdet INTEGER,
+                            GonderilenAdet INTEGER DEFAULT 0
+                        );
+                        CREATE INDEX IF NOT EXISTS IX_BolunmusSevkiyatlar_PlanId ON BolunmusSevkiyatlar (PlanId);
+                        CREATE INDEX IF NOT EXISTS IX_BolunmusKalemler_SevkiyatId ON BolunmusKalemler (SevkiyatId);";
+
+                    cmd.ExecuteNonQuery();
+
+                    #endregion
+
                     // 🔄 GÜNCELLEME MOTORU: Eski tablolara yeni eklenen sütunlar yalnızca eksikse eklenir.
                     SutunYoksaEkle(conn, "Kullanicilar", "BitisTarihi", "DATETIME");
                     SutunYoksaEkle(conn, "Kullanicilar", "SonSifreDegistirme", "DATETIME");

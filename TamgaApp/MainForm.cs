@@ -209,7 +209,7 @@ namespace TamgaApp
         // geri dönüştürülmek (Deserialize) için tasarlandığından bu etiketle işaretlenmelidir.
         // ------------------------------------------------------------------------
 
-        public class YarimSevkiyatHafizasi
+        public partial class YarimSevkiyatHafizasi
         {
             public string MusteriAdi { get; set; }
             public string BelgeNo { get; set; }
@@ -564,6 +564,9 @@ namespace TamgaApp
                     tabEvent.Cancel = true; // e yerine tabEvent kullandık
                 }
             };
+
+            // ✂️ Sevkiyat Plan'a "BÖLÜNMÜŞ" alt sekmesi (tema ve hap seçiciler bunu da kapsasın diye önce)
+            BolunmusSekmesiniKur();
 
             // 🎨 MODERN ARAYÜZ: Sol menü, üst çubuk, Ana Panel ve tema (yetki filtrelerinden SONRA kurulmalı)
             ModernArayuzuKur();
@@ -5419,6 +5422,7 @@ namespace TamgaApp
 
                 var testMusterileri = dtTumSiparisler.AsEnumerable().Select(r => r.Field<string>("MusteriAdi")).Where(m => !string.IsNullOrEmpty(m)).Distinct().OrderBy(m => m).ToArray();
                 cmbMusteri.Items.AddRange(testMusterileri);
+                BolunmusYenileSonrasi();
                 MessageBox.Show("Ev Modu Aktif: Sisteme bağlanılmadı, sahte test verileri yüklendi!", "Geliştirici Modu");
                 return;
             }
@@ -5540,6 +5544,7 @@ namespace TamgaApp
                                                          .OrderBy(m => m)
                                                          .ToArray();
                 cmbMusteri.Items.AddRange(benzersizMusteriler);
+                BolunmusYenileSonrasi();
 
                 AdminTraceYaz("BİLGİ", "ERP", "Sipariş yenileme tamamlandı.");
                 MessageBox.Show("Açık siparişler çekildi! Lütfen önce Müşteri seçin.", "Başarılı", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -5681,6 +5686,8 @@ namespace TamgaApp
                 // 🌟 4. ADIM: ARKA PLANDAKİ ANA HAVUZU GÜNCELLE
                 dtTumSiparisler.Clear();
                 dtTumSiparisler.Merge(yeniSiparisler);
+
+                if (aktifBolunmusSevkiyatId != null) { BolunmusTablosunuYenile(true); return; }
 
                 // 🌟 5. ADIM: CHECKLIST KUTUSUNU YENİLE VE ESKİ TİKLERİ GERİ KOY
                 clbBelgeNo.Items.Clear();
@@ -5862,6 +5869,7 @@ namespace TamgaApp
                 MusteriAdi = txtMusteriAdi.Text,
                 BelgeNo = string.Join(", ", clbBelgeNo.CheckedItems.Cast<string>()),
                 SevkMusteri = txtSevkMusteri.Text,
+                BolunmusSevkiyatId = aktifBolunmusSevkiyatId,
                 PaletSayisi = cmbSevkPaletSayisi.SelectedIndex != -1 ? Convert.ToInt32(cmbSevkPaletSayisi.SelectedItem) : 0,
                 KayitTarihi = DateTime.Now
             };
@@ -5940,6 +5948,9 @@ namespace TamgaApp
 
         private void btnSevkAra_Click(object sender, EventArgs e)
         {
+            if (aktifBolunmusSevkiyatId != null) { BolunmusTablosunuYenile(sender != null); return; }
+            if (BolunmusKilitliMi(clbBelgeNo.CheckedItems)) return;
+
             if (clbBelgeNo.CheckedItems.Count == 0)
             {
                 MessageBox.Show("Lütfen listelemek için en az bir Belge No işaretleyin.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning); return;
@@ -6661,6 +6672,7 @@ namespace TamgaApp
                     {
                         if (!urunBulundu)
                         {
+                            if (BolunmusBaskaSevkiyatUyarisi(okutulanBarkod)) continue;
                             try
                             {
                                 string wavYolu = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "hata.wav");
@@ -7125,6 +7137,7 @@ namespace TamgaApp
         // 🌟 TAM SEVKİYAT MOTORU (Otomatik Hayalet Yükleme Özellikli ve ONAY ZIRHLI)
         private void btnTamSevk_Click(object sender, EventArgs e)
         {
+            if (BolunmusEkranKilitliMi()) return;
             // 🌟 ZIRH 1: Havada Kalan Verileri Tabloya Yazdır
             dgvPaletler.EndEdit();
             dgvPaletMatrisi.EndEdit();
@@ -7262,6 +7275,8 @@ namespace TamgaApp
                 string secilenPalet = cmbSevkPaletSayisi.SelectedItem != null ? cmbSevkPaletSayisi.SelectedItem.ToString() : "0";
                 SevkiyatArsivle(birlesikBelgeIsmi, txtMusteriAdi.Text, txtSevkMusteri.Text, "TAM_SEVK", secilenPalet);
 
+                if (aktifBolunmusSevkiyatId != null) bitenBelgeler = new HashSet<string>(BolunmusEkrandanTamamla());
+                
                 KaliciKaraListeyeTopluEkle(bitenBelgeler);
 
                 foreach (string bitenBelge in bitenBelgeler)
@@ -7308,6 +7323,7 @@ namespace TamgaApp
         // 🌟 KISMİ SEVKİYAT MOTORU (Otomatik Hayalet Yükleme Özellikli ve ONAY ZIRHLI)
         private void btnKismiSevk_Click(object sender, EventArgs e)
         {
+            if (BolunmusEkranKilitliMi()) return;
             dgvPaletler.EndEdit();
             dgvPaletMatrisi.EndEdit();
 
@@ -7434,6 +7450,8 @@ namespace TamgaApp
                     string secilenPalet = cmbSevkPaletSayisi.SelectedItem != null ? cmbSevkPaletSayisi.SelectedItem.ToString() : "0";
                     SevkiyatArsivle(birlesikBelgeIsmi, txtMusteriAdi.Text, txtSevkMusteri.Text, "KISMI_SEVK", secilenPalet);
 
+                    if (aktifBolunmusSevkiyatId != null) tamBitenBelgeler = BolunmusEkrandanTamamla();
+                    
                     if (tamBitenBelgeler.Count > 0)
                     {
                         KaliciKaraListeyeTopluEkle(tamBitenBelgeler);
@@ -7816,6 +7834,7 @@ namespace TamgaApp
                 {
                     if (!urunBulundu)
                     {
+                        if (BolunmusBaskaSevkiyatUyarisi(okutulanBarkod)) continue;
                         try { string wavYolu = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "hata.wav"); if (System.IO.File.Exists(wavYolu)) new System.Media.SoundPlayer(wavYolu).Play(); else System.Media.SystemSounds.Hand.Play(); } catch { }
                     }
                 }
@@ -7827,6 +7846,8 @@ namespace TamgaApp
 
         private void btnTumBelgeleriSec_Click(object sender, EventArgs e)
         {
+            if (BolunmusAcikkenEngelle()) return;
+            if (BolunmusKilitliMi(clbBelgeNo.Items)) return;
             if (cmbMusteri.SelectedItem == null) { MessageBox.Show("Lütfen önce bir Müşteri seçin!", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
             if (clbBelgeNo.Items.Count == 0) { MessageBox.Show("Seçilen müşteriye ait Belge No bulunamadı.", "Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
 
@@ -9264,6 +9285,7 @@ namespace TamgaApp
                 MusteriAdi = txtMusteriAdi.Text,
                 BelgeNo = string.Join(", ", clbBelgeNo.CheckedItems.Cast<string>()),
                 SevkMusteri = txtSevkMusteri.Text,
+                BolunmusSevkiyatId = aktifBolunmusSevkiyatId,
                 PaletSayisi = cmbSevkPaletSayisi.SelectedIndex != -1 ? Convert.ToInt32(cmbSevkPaletSayisi.SelectedItem) : 0,
                 KayitTarihi = DateTime.Now
             };
@@ -9466,6 +9488,7 @@ namespace TamgaApp
                 string jsonIcerik = File.ReadAllText(secilenDosya.FullName);
                 YarimSevkiyatHafizasi hafiza = Newtonsoft.Json.JsonConvert.DeserializeObject<YarimSevkiyatHafizasi>(jsonIcerik);
                 if (hafiza == null) return;
+                if (!BolunmusHafizayiHazirla(hafiza)) return;
 
                 int musteriIndex = -1;
                 for (int i = 0; i < cmbMusteri.Items.Count; i++)
@@ -12473,6 +12496,7 @@ namespace TamgaApp
                 MusteriAdi = seciliFirma, // 🌟 Artık benzersiz ismiyle hafızaya yazılıyor
                 BelgeNo = string.Join(", ", clbBelgeNo.CheckedItems.Cast<string>()),
                 SevkMusteri = txtSevkMusteri.Text,
+                BolunmusSevkiyatId = aktifBolunmusSevkiyatId,
                 PaletSayisi = cmbSevkPaletSayisi.SelectedIndex != -1 ? Convert.ToInt32(cmbSevkPaletSayisi.SelectedItem) : 0,
                 KayitTarihi = DateTime.Now
             };
@@ -12570,6 +12594,7 @@ namespace TamgaApp
                 {
                     YarimSevkiyatHafizasi hafiza = Newtonsoft.Json.JsonConvert.DeserializeObject<YarimSevkiyatHafizasi>(geriGelenJson);
                     if (hafiza == null) return;
+                    if (!BolunmusHafizayiHazirla(hafiza)) return;
 
                     int musteriIndex = -1;
                     for (int i = 0; i < cmbMusteri.Items.Count; i++)
@@ -12884,6 +12909,8 @@ namespace TamgaApp
                     return;
                 }
 
+                if (BolunmusAmbarKilitliMi()) return;
+
                 DialogResult onay = MessageBox.Show("Ambardaki TÜM firmaların sevkiyatı kapatılıp arşive gönderilecek. Emin misiniz?", "Ambar Çıkışı", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
                 if (onay == DialogResult.Yes)
                 {
@@ -12965,7 +12992,7 @@ namespace TamgaApp
                                 }
                             }
 
-                            string[] belgeler = belgeNo.Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                            string[] belgeler = hafiza.BolunmusSevkiyatId != null ? BolunmusAmbardanTamamla(hafiza).ToArray() : belgeNo.Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries);
                             foreach (string b in belgeler)
                             {
                                 KaliciKaraListeyeEkle(b);
