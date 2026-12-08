@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <item>
-  <version>2.0.4.0</version>
-  <url>https://github.com/Yalcin-Soft/TamgaApp-Updates/releases/download/v2.0.4.0/TamgaApp_Guncelleme_v2.0.4.0.zip</url>
-  <changelog>https://github.com/Yalcin-Soft/TamgaApp-Updates/releases/tag/v2.0.4.0</changelog>
+  <version>2.0.5.0</version>
+  <url>https://github.com/Yalcin-Soft/TamgaApp-Updates/releases/download/v2.0.5.0/TamgaApp_Guncelleme_v2.0.5.0.zip</url>
+  <changelog>https://github.com/Yalcin-Soft/TamgaApp-Updates/releases/tag/v2.0.5.0</changelog>
   <mandatory>true</mandatory>
-  <checksum algorithm="SHA256">35C8E90A28F1D928A6E203AB31A9379AA71F5ECD5214B50C4308F42EF35D1D26</checksum>
+  <checksum algorithm="SHA256">676E1E59186FAD9AD4EDD174C1881EFD9AB4928A197A25C3F916F309F03BF58E</checksum>
 </item>
